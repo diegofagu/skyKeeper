@@ -108,6 +108,17 @@ class WorkflowTests(TestCase):
         )
         self.assertEqual(result.json()["scores"], SCORES)
 
+    def test_result_shows_the_full_name_beside_sn(self):
+        scores = dict(SCORES, SN=0.6, Asteroids=0.1)
+        with patch(
+            "apps.classifications.services.HttpModelClient.classify",
+            return_value=ModelResult("SN", "fixture-test-only", scores),
+        ):
+            response = self.submit()
+        data = response.json()
+        self.assertEqual(data["predicted_class"], "SN")
+        self.assertContains(self.client.get(data["result_url"]), "SN · Supernova")
+
     def test_other_session_cannot_consult_request_or_image(self):
         with self.success():
             response = self.submit(retain_input="on")

@@ -1,11 +1,24 @@
+import base64
+import logging
+from django.conf import settings
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
-
 from .forms import ClassificationForm
+from .inference import LOCAL_LABELS
 from .models import ClassificationRequest
 from .services import ClassificationService
+
+logger = logging.getLogger(__name__)
+
+CLASS_NAMES = {
+    "AGN": "Núcleo galáctico activo",
+    "SN": "Supernova",
+    "VS": "Estrella variable",
+    "Asteroids": "Candidato a asteroide",
+    "Bogus": "Artefacto o detección espuria",
+}
 
 ERROR_MESSAGES = {
     "model_load_failed": (
@@ -102,6 +115,28 @@ def api_detail(request, pk):
     return JsonResponse(serialize_request(classification))
 
 
+def explain_prediction(classification):
+    try:
+        from backend.explanations import render_grad_cam
+        from backend.predictor import get_predictor
+
+        predictor = get_predictor(settings.SKYKEEPER_MODEL_DIR)
+        if predictor.version != classification.model_version:
+            return {"grad_cam_message": "Carga el montaje de nuevo para explicarlo con la versión actual del modelo."}
+
+        target = next(label for label, public in LOCAL_LABELS.items() if public == classification.predicted_class)
+        with classification.image.open("rb") as image_file:
+            heatmap = predictor.grad_cam(image_file, target)
+            if heatmap is None:
+                return {"grad_cam_message": "Grad-CAM no encontró regiones que apoyen la clase en la capa analizada."}
+            overlay = render_grad_cam(image_file, heatmap)
+    except (ImportError, OSError, RuntimeError, ValueError, StopIteration):
+        logger.exception("No fue posible generar Grad-CAM para %s", classification.pk)
+        return {"grad_cam_message": "No fue posible generar el mapa para esta solicitud."}
+
+    return {"grad_cam_png": base64.b64encode(overlay).decode("ascii")}
+
+
 @require_GET
 def detail(request, pk):
     classification = get_session_request(request, pk)
@@ -111,10 +146,22 @@ def detail(request, pk):
     ]
     context = {
         "record": classification,
+        "predicted_class_name": CLASS_NAMES.get(classification.predicted_class),
         "error_message": ERROR_MESSAGES.get(classification.error_code, ""),
         "scores": scores,
     }
-    return render(request, "classifications/detail.html", context)
+    can_explain = (
+        settings.SKYKEEPER_MODEL_BACKEND == "local"
+        and classification.status == ClassificationRequest.Status.COMPLETED
+        and classification.retain_input
+        and bool(classification.image)
+    )
+    context["can_explain"] = can_explain
+    if can_explain and request.GET.get("explicacion") == "gradcam":
+        context.update(explain_prediction(classification))
+    response = render(request, "classifications/detail.html", context)
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @require_GET

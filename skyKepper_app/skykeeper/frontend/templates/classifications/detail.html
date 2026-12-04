@@ -14,7 +14,7 @@
             <h2>Clasificación de la imagen</h2>
 
             {% if record.status == 'completed' %}
-                <p class="prediction">{{ record.predicted_class }}</p>
+                <p class="prediction">{{ record.predicted_class }}{% if predicted_class_name %} · {{ predicted_class_name }}{% endif %}</p>
                 <p>Versión del modelo: {{ record.model_version }}</p>
 
                 <table>
@@ -78,6 +78,30 @@
             {% endif %}
         </section>
     </div>
+
+    {% if can_explain %}
+        <section class="card" id="grad-cam">
+            <h2>Explicación visual con Grad-CAM</h2>
+            {% if grad_cam_png %}
+                <p>Clase explicada <strong>{{ record.predicted_class }}{% if predicted_class_name %} · {{ predicted_class_name }}{% endif %}</strong></p>
+                <div class="layout">
+                    <figure>
+                        <img class="input-image" src="{% url 'classifications:image' record.pk %}" alt="Montaje ZTF original">
+                        <figcaption>Montaje original</figcaption>
+                    </figure>
+                    <figure>
+                        <img class="input-image" src="data:image/png;base64,{{ grad_cam_png }}" alt="Montaje con las regiones de mayor apoyo resaltadas en naranja">
+                        <figcaption>Montaje con Grad-CAM</figcaption>
+                    </figure>
+                </div>
+                <p>El naranja más intenso indica mayor apoyo relativo a la clase. La red combina las tres vistas, por eso se muestra el mismo mapa espacial sobre cada panel.</p>
+            {% elif grad_cam_message %}
+                <p role="status">{{ grad_cam_message }}</p>
+            {% else %}
+                <a class="button" href="?explicacion=gradcam#grad-cam">Ver mapa Grad-CAM</a>
+            {% endif %}
+        </section>
+    {% endif %}
 
     <p class="muted">
         La clasificación es preliminar y requiere una revisión especializada.

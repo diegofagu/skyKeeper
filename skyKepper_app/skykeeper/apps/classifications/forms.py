@@ -3,7 +3,7 @@ from pathlib import Path
 from django import forms
 from django.utils import timezone
 
-from .preprocessing import montage_geometry, InvalidMontageError
+from backend.preprocessing import montage_geometry, InvalidMontageError
 
 
 class ClassificationForm(forms.Form):
@@ -22,6 +22,7 @@ class ClassificationForm(forms.Form):
     source = forms.CharField(label="Procedencia", max_length=150, required=False)
     retain_input = forms.BooleanField(
         label="Autorizo conservar la imagen y los metadatos junto con el resultado.",
+        help_text="Conservar el montaje permite consultar el mapa Grad-CAM de la predicción.",
         required=False,
     )
 

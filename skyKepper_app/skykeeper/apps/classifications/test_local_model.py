@@ -15,9 +15,9 @@ from django.urls import reverse
 
 from .forms import ClassificationForm
 from .inference import InferenceError, LocalModelClient
-from .model_backend import Prediction, get_predictor
+from backend.predictor import Prediction, get_predictor
 from .models import ClassificationRequest
-from .preprocessing import InvalidMontageError, prepare_montage
+from backend.preprocessing import InvalidMontageError, prepare_montage
 
 
 def montage(width=225, height=111, values=(20, 80, 200)):
@@ -63,7 +63,7 @@ class MontageTests(SimpleTestCase):
             "AGN": .1, "SN": .1, "VS": .1, "asteroid": .6, "bogus": .1,
         })
         image = montage()
-        with patch("apps.classifications.model_backend.get_predictor") as getter:
+        with patch("backend.predictor.get_predictor") as getter:
             getter.return_value.predict.return_value = result
             response = LocalModelClient().classify(image, {"source": "ignored"}, "request-1")
             getter.return_value.predict.assert_called_once_with(image)
@@ -73,7 +73,7 @@ class MontageTests(SimpleTestCase):
 
     def test_predictor_is_loaded_once_with_concurrent_requests(self):
         with TemporaryDirectory() as folder:
-            with patch("apps.classifications.model_backend.Predictor") as constructor:
+            with patch("backend.predictor.Predictor") as constructor:
                 with ThreadPoolExecutor(max_workers=4) as pool:
                     objects = list(pool.map(get_predictor, [folder] * 8))
                 constructor.assert_called_once()
@@ -107,3 +107,42 @@ class RealModelFlowTests(TestCase):
         detail = self.client.get(payload["result_url"])
         self.assertContains(detail, payload["model_version"])
         self.assertContains(detail, "AGN")
+
+
+    def test_grad_cam_is_generated_on_demand_for_the_original_session(self):
+        with TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=folder):
+            example = Path(settings.BASE_DIR) / "ejemplos" / "ZTF19abkexhe.png"
+            image = SimpleUploadedFile(example.name, example.read_bytes(), content_type="image/png")
+            submission = self.client.post(reverse("classifications:api-submit"), {
+                "image": image, "retain_input": "on",
+            })
+            detail_url = submission.json()["result_url"]
+            explanation_url = f"{detail_url}?explicacion=gradcam"
+
+            detail = self.client.get(detail_url)
+            self.assertContains(detail, "Ver mapa Grad-CAM")
+            self.assertNotContains(detail, "data:image/png;base64,")
+            self.assertEqual(self.client_class().get(explanation_url).status_code, 404)
+
+            explanation = self.client.get(explanation_url)
+            self.assertContains(explanation, "Montaje original")
+            self.assertContains(explanation, "data:image/png;base64,")
+            self.assertEqual(explanation["Cache-Control"], "private, no-store")
+            self.assertEqual(ClassificationRequest.objects.count(), 1)
+            self.assertEqual(ClassificationRequest.objects.get().scores.count(), 5)
+
+    def test_real_batch_matches_individual_results_across_chunk_boundary(self):
+        example = (Path(settings.BASE_DIR) / "ejemplos" / "ZTF19abkexhe.png").read_bytes()
+        alternative = montage().read()
+        contents = [example, alternative] * 4 + [example]
+        predictor = get_predictor(settings.SKYKEEPER_MODEL_DIR)
+
+        batch = predictor.predict_batch(BytesIO(data) for data in contents)
+        self.assertEqual(len(batch), len(contents))
+        for data, result in zip(contents, batch):
+            individual = predictor.predict(BytesIO(data))
+            self.assertEqual(result.predicted_class, individual.predicted_class)
+            self.assertEqual(result.model_version, individual.model_version)
+            np.testing.assert_allclose(
+                list(result.scores.values()), list(individual.scores.values()), atol=1e-5, rtol=0,
+            )

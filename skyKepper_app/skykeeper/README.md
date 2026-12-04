@@ -1,17 +1,22 @@
 # SkyKeeper
 
 SkyKeeper clasifica montajes astronómicos de ZTF en AGN, SN, VS, asteroid y bogus.
-La interfaz está construida con Django y utiliza ResNet18 ajustada, entrenada en
-el notebook del proyecto. La aplicación ejecuta el modelo localmente y registra
-la clase, las cinco puntuaciones, la versión y el tiempo de cada solicitud.
+La interfaz de la Entrega 2 está construida con Streamlit y utiliza la ResNet18
+ajustada del notebook. Permite clasificar montajes ZTF en lote y consultar
+Grad-CAM para el resultado seleccionado. La interfaz anterior en Django sirve
+como referencia durante la migración.
 
 ## Estado actual
 
-Está integrada la clasificación individual con el modelo real, la preparación de
-los tres paneles, las validaciones de entrada y el registro en SQLite. También se
-conserva la consulta de resultados por sesión y el consentimiento para guardar
-la imagen. Grad-CAM, los lotes y las vistas de monitoreo y evaluación con imágenes
-nuevas todavía están pendientes.
+Streamlit acepta hasta 50 montajes simultáneos. La bitácora muestra el archivo,
+la clase, la puntuación y el estado de cada fila del último lote. Selecciona
+una fila para ver el montaje original con Grad-CAM o el motivo del rechazo. Los resultados de Streamlit son temporales y
+el registro exportable, las vistas de monitoreo y la evaluación con imágenes
+nuevas se incorporarán en la siguiente fase. Django conserva su registro en
+SQLite y su flujo previo de consentimiento.
+
+El [registro de la Entrega 2](docs/entrega_2.md) contiene la arquitectura, las
+decisiones de despliegue, las mediciones iniciales y el estado de los requisitos.
 
 ## Archivos principales
 
@@ -21,9 +26,11 @@ skykeeper/
 ├── requirements.txt
 ├── iniciar.command
 ├── config/
+├── backend/
+│   ├── preprocessing.py     # Extracción de las tres vistas
+│   ├── predictor.py         # Carga única, inferencia individual y en lote
+│   └── explanations.py      # Superposición de Grad-CAM
 ├── apps/classifications/
-│   ├── preprocessing.py     # Lectura y extracción de las tres vistas
-│   ├── model_backend.py     # Carga única del modelo y predicción local
 │   ├── inference.py         # Adaptadores local y HTTP
 │   ├── services.py          # Coordinación y registro de las solicitudes
 │   ├── forms.py            # Validaciones del montaje
@@ -33,8 +40,10 @@ skykeeper/
 │   ├── modelo.pt
 │   └── configuracion.json
 ├── ejemplos/ZTF19abkexhe.png
-├── templates/
-└── static/
+└── frontend/
+    ├── streamlit_app.py     # Interfaz de la Entrega 2
+    ├── templates/
+    └── static/
 ```
 
 Las imágenes de entrenamiento y el notebook se mantienen en el repositorio del
@@ -45,6 +54,21 @@ modelo. No es necesario copiarlos completos para utilizar esta aplicación.
 Se utiliza Python 3.14. Las versiones de las dependencias están fijadas en
 `requirements.txt`. El entorno anterior `.venv`, creado para la aplicación web,
 no se sobrescribe; se crea uno nuevo llamado `.venv-modelo`.
+
+### Streamlit
+
+Desde la carpeta donde está `manage.py`, con el entorno activo:
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run frontend/streamlit_app.py
+```
+
+Abre [SkyKeeper local](http://localhost:8501) y selecciona **Probar con el
+ejemplo** para verificar la instalación. La interfaz admite archivos de hasta
+1 MiB y 8 MiB acumulados por lote.
+
+### Django
 
 En macOS o Linux, desde la carpeta donde está `manage.py`:
 
@@ -85,7 +109,7 @@ las variantes recortadas del formato de entrenamiento, con paneles de entre
 5 MiB. Una fotografía general del cielo, un JPEG o un panel aislado no son
 entradas compatibles con este modelo.
 
-`preprocessing.py` elimina los títulos y márgenes, extrae las vistas en ese orden
+`backend/preprocessing.py` elimina los títulos y márgenes, extrae las vistas en ese orden
 y las centra en 63 × 63 píxeles con relleno de ceros. Comprueba que cada panel esté
 en escala de grises. Las intensidades se dividen por 255 y la normalización de
 ImageNet se aplica dentro de la red, una sola vez. El identificador, la fecha,
@@ -160,3 +184,15 @@ Las rutas siguen siendo `/`, `/api/solicitudes/`, `/solicitudes/<uuid>/`,
 `/api/solicitudes/<uuid>/` y `/solicitudes/<uuid>/imagen/`. Crear una solicitud
 responde con HTTP 201; el campo `status` indica si la clasificación terminó,
 falló o no estuvo disponible.
+
+
+### Explicación visual en Django
+
+Al cargar un montaje, puedes autorizar su conservación para consultar **Ver mapa
+Grad-CAM** en el resultado. La aplicación muestra el montaje original y el
+resaltado de las zonas que apoyaron la clase predicha. El mapa se calcula al
+solicitarlo, con la misma versión de ResNet18 que registró la predicción. Se usa
+la salida de `layer3`, que conserva una cuadrícula de 4 × 4. El mapa se amplía
+para mostrar su posición en el recorte, con esa resolución como límite de
+detalle. La red combina las tres vistas y el mismo mapa se superpone sobre cada
+una. La aplicación genera el PNG en memoria durante la consulta.
