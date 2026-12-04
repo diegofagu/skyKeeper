@@ -1,0 +1,1 @@
+Montaje original de AstroAlertBench: ZTF19abkexhe. Etiqueta fuente AGN de stamp_classifier, sin confirmación física independiente. Ejemplo de integración, no evaluación externa.

@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "architecture": "resnet18_refinada",
+  "model_version": "resnet18-refinada-df828e91860c",
+  "checkpoint_sha256": "df828e91860c44fc725350bcc98056188c6efa805984d96299ee0d40c332576b",
+  "classes": [
+    "AGN",
+    "SN",
+    "VS",
+    "asteroid",
+    "bogus"
+  ],
+  "input_shape": [
+    3,
+    63,
+    63
+  ],
+  "panel_order": [
+    "Science",
+    "Reference",
+    "Difference"
+  ],
+  "preprocessing": {
+    "format": "PNG montage",
+    "crop_top": 40,
+    "crop_left": 8,
+    "horizontal_gap": 10,
+    "panel_max_size": [
+      63,
+      63
+    ],
+    "padding": "centered zeros",
+    "input_divisor": 255,
+    "normalization_mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "normalization_std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "normalization_location": "inside model"
+  },
+  "training": {
+    "seed": 42,
+    "dataset_sha256": "1af86c6ecc4ac72a1d0e69ca5bf2721b4dcd083ab2e8db792c629e7f317781a8",
+    "base_epochs": 30,
+    "refinement_epochs": 10,
+    "best_refinement_epoch": 9,
+    "validation_macro_f1": 0.839779963039,
+    "recorded_test_macro_f1": 0.7972,
+    "recorded_test_accuracy": 0.7956,
+    "label_source": "automatic stamp_classifier; not independent physical confirmation"
+  }
+}

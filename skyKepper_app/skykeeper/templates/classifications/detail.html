@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+
+{% block content %}
+    <p class="eyebrow">RESULTADO DE LA SOLICITUD</p>
+    <h1>{{ record.get_status_display }}</h1>
+
+    <p>
+        Identificador de la solicitud:
+        <strong class="request-id">{{ record.id }}</strong>
+    </p>
+
+    <div class="layout">
+        <section class="card">
+            <h2>Clasificación de la imagen</h2>
+
+            {% if record.status == 'completed' %}
+                <p class="prediction">{{ record.predicted_class }}</p>
+                <p>Versión del modelo: {{ record.model_version }}</p>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Clase</th>
+                            <th>Puntuación del modelo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for label, value in scores %}
+                            <tr>
+                                <td>{{ label }}</td>
+                                <td>{{ value }} %</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <p>
+                    Una puntuación alta no garantiza que la clasificación sea correcta.
+                    Por este motivo, el resultado debe revisarse antes de utilizarlo
+                    en un análisis científico.
+                </p>
+            {% else %}
+                <p class="notice">{{ error_message }}</p>
+                <p>
+                    No hay una clase predicha ni puntuaciones disponibles para esta solicitud.
+                </p>
+            {% endif %}
+
+            <p>Tiempo de procesamiento: {{ record.elapsed_ms }} ms.</p>
+            <p>Fecha de la solicitud: {{ record.created_at|date:'d/m/Y H:i' }}.</p>
+        </section>
+
+        <section class="card">
+            <h2>Datos de la imagen enviada</h2>
+
+            {% if record.retain_input %}
+                <img
+                    class="input-image"
+                    src="{% url 'classifications:image' record.pk %}"
+                    alt="Imagen enviada para su clasificación"
+                >
+
+                <dl>
+                    <dt>Fecha de observación</dt>
+                    <dd>{{ record.observed_on|date:'d/m/Y'|default:'No informada' }}</dd>
+
+                    <dt>Instrumento</dt>
+                    <dd>{{ record.instrument|default:'No informado' }}</dd>
+
+                    <dt>Procedencia</dt>
+                    <dd>{{ record.source|default:'No informada' }}</dd>
+                </dl>
+            {% else %}
+                <p>
+                    La imagen y sus metadatos no fueron conservados, de acuerdo
+                    con la opción que seleccionaste al realizar la carga.
+                </p>
+            {% endif %}
+        </section>
+    </div>
+
+    <p class="muted">
+        La clasificación es preliminar y requiere una revisión especializada.
+        Este resultado no confirma la naturaleza de un objeto astronómico ni permite
+        determinar su tamaño, su órbita o su riesgo de impacto.
+    </p>
+
+    <a class="button" href="{% url 'classifications:upload' %}">Cargar otra imagen</a>
+{% endblock %}

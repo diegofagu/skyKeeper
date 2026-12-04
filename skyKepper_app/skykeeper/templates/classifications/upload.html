@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+    <p class="eyebrow">ANÁLISIS DE OBSERVACIONES</p>
+    <h1>Clasifica un montaje astronómico</h1>
+    <p>
+        Selecciona un montaje PNG con las vistas Science, Reference y Difference, revisa su vista previa y solicita su clasificación.
+        El modelo puede devolver una de cinco clases: AGN, SN, VS, Asteroids o Bogus.
+    </p>
+
+    <div class="layout">
+        <section class="card">
+            <h2>Carga de la imagen</h2>
+
+            <form
+                id="classification-form"
+                method="post"
+                enctype="multipart/form-data"
+                data-api="{% url 'classifications:api-submit' %}"
+            >
+                {% csrf_token %}
+                {{ form.non_field_errors }}
+
+                {% for field in form %}
+                    <div class="field">
+                        {{ field.label_tag }}
+                        {{ field }}
+
+                        {% if field.help_text %}
+                            <small>{{ field.help_text }}</small>
+                        {% endif %}
+
+                        {{ field.errors }}
+                    </div>
+                {% endfor %}
+
+                <p class="muted">
+                    Los metadatos son opcionales. Si no autorizas su conservación,
+                    la imagen se procesa temporalmente y sólo se registra la información
+                    técnica del resultado. La consulta queda vinculada a esta sesión
+                    del navegador.
+                </p>
+
+                <button id="submit-button" type="submit">Solicitar clasificación</button>
+                <p id="request-status" role="status" aria-live="polite"></p>
+                <ul id="api-errors" class="errorlist" role="alert"></ul>
+            </form>
+        </section>
+
+        <aside>
+            <section class="card">
+                <h2>Vista previa</h2>
+                <p id="preview-empty">
+                    La imagen que selecciones se mostrará aquí antes de enviarla.
+                </p>
+                <img id="preview" alt="Vista previa de la imagen seleccionada" hidden>
+            </section>
+
+            <h2>Clases del modelo</h2>
+            <dl>
+                <dt>AGN</dt>
+                <dd>Núcleos galácticos activos.</dd>
+
+                <dt>SN</dt>
+                <dd>Supernovas.</dd>
+
+                <dt>VS</dt>
+                <dd>Estrellas variables.</dd>
+
+                <dt>Asteroids</dt>
+                <dd>Candidatos a asteroides.</dd>
+
+                <dt>Bogus</dt>
+                <dd>Artefactos o detecciones espurias.</dd>
+            </dl>
+        </aside>
+    </div>
+
+    <script src="{% static 'upload.js' %}"></script>
+{% endblock %}

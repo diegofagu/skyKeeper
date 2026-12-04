@@ -1,0 +1,25 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SkyKeeper</title>
+    <link rel="stylesheet" href="{% static 'app.css' %}">
+</head>
+<body>
+    <header>
+        <a class="brand" href="{% url 'classifications:upload' %}">SkyKeeper</a>
+        <span>Clasificación preliminar de imágenes astronómicas</span>
+    </header>
+
+    <main>
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    <footer>
+        Proyecto académico APTC106 · Los resultados requieren validación científica
+    </footer>
+</body>
+</html>
