@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: skykeeper
+    runtime: python
+    plan: free
+    rootDir: skyKepper_app/skykeeper
+    buildCommand: bash build-render.sh
+    startCommand: bash start-render.sh
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.6
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.render_settings
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
