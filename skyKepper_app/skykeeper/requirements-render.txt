@@ -1,8 +1,6 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
-Django==5.2.19
 Pillow==13.0.0
 numpy==2.5.4
 torch==2.15.0+cpu
 torchvision==0.29.2+cpu
-gunicorn==23.0.0
-whitenoise==6.9.0
+streamlit==1.60.0

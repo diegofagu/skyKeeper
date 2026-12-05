@@ -8,11 +8,8 @@ class InvalidMontageError(ValueError):
     pass
 
 
-#Flujo de preprocesamiento de la imagen
-
-#Validacion de tipo de imagen
 def montage_geometry(width, height):
-    """Valida el dominio de tamaños observado y devuelve ancho y alto por panel."""
+    # La geometría del montaje conserva los márgenes del formato usado en el entrenamiento.
     if (width - 36) % 3:
         raise InvalidMontageError("El ancho no corresponde al montaje de tres vistas.")
     panel_width, panel_height = (width - 36) // 3, height - 48
@@ -25,16 +22,14 @@ def montage_geometry(width, height):
 
 
 def panel_bounds(width, height):
-    #Ubica los paneles en el PNG, en orden Science, Reference y Difference.
+    # Se recortan los tres paneles en orden, dejando fuera los títulos y separadores.
     panel_width, panel_height = montage_geometry(width, height)
     for channel in range(len(PANEL_ORDER)):
         left = 8 + channel * (panel_width + 10)
         yield left, 40, left + panel_width, 40 + panel_height
 
 
-#Preparacion de la imagen cargada
 def prepare_montage(image_file):
-    #Devuelve uint8 63×63×3, con ceros de relleno y sin normalizar dos veces.
     import numpy as np
 
     try:
@@ -51,6 +46,7 @@ def prepare_montage(image_file):
     finally:
         image_file.seek(0)
 
+    # Los paneles más pequeños se centran con relleno de ceros para preservar su escala.
     result = np.zeros((63, 63, 3), dtype=np.uint8)
     for channel, (left, top, right, bottom) in enumerate(bounds):
         panel_width, panel_height = right - left, bottom - top

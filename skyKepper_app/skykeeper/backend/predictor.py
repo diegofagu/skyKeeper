@@ -1,4 +1,4 @@
-"""Predicción local con ResNet18; este módulo no depende de Django ni de la interfaz."""
+# Streamlit y Django comparten la misma ResNet18 y las mismas reglas de inferencia.
 
 import hashlib
 import json
@@ -30,7 +30,7 @@ _CACHE_LOCK = threading.Lock()
 
 
 def build_network():
-    """Reconstruye la red sin descargar pesos de ImageNet ni volver a entrenar."""
+    # Reconstruye la red sin descargar pesos de ImageNet ni volver a entrenar.
     import torch
     from torch import nn
     from torchvision.models import resnet18
@@ -46,6 +46,7 @@ def build_network():
 
         def spatial_features(self, x):
             backbone = self.extractor
+            # La inferencia aplica la misma normalización por vista que el entrenamiento.
             x = (x - self.media) / self.desviacion
             x = backbone.maxpool(backbone.relu(backbone.bn1(backbone.conv1(x))))
             return backbone.layer3(backbone.layer2(backbone.layer1(x)))
@@ -107,7 +108,7 @@ class Predictor:
         return self.predict_batch((image_file,), chunk_size=1)[0]
 
     def predict_batch(self, image_files, *, chunk_size=MAX_BATCH_SIZE):
-        """Clasifica en orden, con un máximo de ocho entradas por ejecución de la red."""
+        # El límite por bloque acota la memoria que ocupa la red al clasificar un lote.
         if not 1 <= chunk_size <= MAX_BATCH_SIZE:
             raise ValueError(f"El tamaño de cada grupo debe estar entre 1 y {MAX_BATCH_SIZE}.")
         inputs = (self.prepare_input(file) for file in image_files)
@@ -118,7 +119,7 @@ class Predictor:
         ]
 
     def predict_uploads(self, payloads):
-        """Conserva el orden y devuelve un resultado o un mensaje por cada archivo."""
+        # Cada archivo conserva su lugar en el lote, incluso si su formato se rechaza.
         results = [None] * len(payloads)
 
         def valid_inputs():
@@ -158,7 +159,7 @@ class Predictor:
         ]
 
     def grad_cam(self, image_file, target_class):
-        """Devuelve un mapa espacial de apoyo a la clase indicada."""
+        # Devuelve un mapa espacial de apoyo a la clase indicada.
         import torch
         from torch.nn.functional import interpolate
 
@@ -186,7 +187,7 @@ class Predictor:
 
 
 def get_predictor(bundle_dir):
-    """Una carga por proceso y carpeta, incluso ante solicitudes simultáneas."""
+    # Las solicitudes reutilizan el modelo en memoria. El bloqueo evita cargarlo dos veces a la vez.
     key = str(Path(bundle_dir).resolve())
     with _CACHE_LOCK:
         if key not in _CACHE:

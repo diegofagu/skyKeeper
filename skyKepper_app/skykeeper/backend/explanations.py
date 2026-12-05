@@ -1,4 +1,4 @@
-"""Superpone el mapa espacial de Grad-CAM sobre el montaje ZTF."""
+# Superpone el mapa espacial de Grad-CAM sobre el montaje ZTF.
 
 from io import BytesIO
 
@@ -9,7 +9,7 @@ from .preprocessing import panel_bounds
 
 
 def render_grad_cam(image_file, heatmap):
-    """Devuelve el PNG del montaje, con el mismo mapa alineado con cada panel."""
+    # La red combina las tres vistas. El mismo mapa espacial se alinea con cada panel.
     image_file.seek(0)
     with Image.open(image_file) as source:
         image = source.convert("RGB")

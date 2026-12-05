@@ -1,4 +1,4 @@
-"""Pruebas del contrato real: montajes, carga única, etiquetas y recorrido web."""
+# Pruebas de integración del modelo guardado, desde la carga del montaje hasta el resultado web.
 
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO

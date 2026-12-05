@@ -49,7 +49,7 @@ ERROR_MESSAGES = {
 
 
 def submit_request(request, form):
-    """Procesa la carga y vincula su resultado con la sesión del navegador."""
+    # Procesa la carga y vincula su resultado con la sesión del navegador.
     classification = ClassificationService().submit(form.cleaned_data)
     request_ids = request.session.get("classification_ids", [])
     request_ids.append(str(classification.id))

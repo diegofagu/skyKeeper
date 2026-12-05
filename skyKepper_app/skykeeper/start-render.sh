@@ -1,4 +1,3 @@
 #!/usr/bin/env bash
 set -euo pipefail
-python manage.py migrate --noinput
-exec gunicorn config.wsgi:application --bind "0.0.0.0:${PORT:-10000}" --workers 1 --timeout 120
+exec python -m streamlit run frontend/streamlit_app.py --server.address "${SKYKEEPER_BIND_ADDRESS:-0.0.0.0}" --server.port "${PORT:-10000}"

@@ -1,4 +1,4 @@
-"""Comunicación entre SkyKeeper y el servicio que ejecuta el modelo entrenado."""
+# Comunicación entre SkyKeeper y el servicio que ejecuta el modelo entrenado.
 
 import json
 import math
@@ -67,7 +67,7 @@ class HttpModelClient:
 
     @staticmethod
     def build_multipart_body(image, metadata, request_id, boundary):
-        """Prepara la imagen y los datos que recibirá el servicio del modelo."""
+        # Prepara la imagen y los datos que recibirá el servicio del modelo.
         fields = {
             "request_id": request_id,
             "metadata": json.dumps(metadata, ensure_ascii=False),
@@ -104,7 +104,7 @@ class HttpModelClient:
 
     @staticmethod
     def validate(data, request_id):
-        """Comprueba que la respuesta corresponda a la solicitud y a las cinco clases."""
+        # Comprueba que la respuesta corresponda a la solicitud y a las cinco clases.
         if not isinstance(data, dict) or data.get("request_id") != str(request_id):
             raise InferenceError("invalid_response")
 
@@ -139,7 +139,7 @@ LOCAL_LABELS = {"AGN": "AGN", "SN": "SN", "VS": "VS", "asteroid": "Asteroids", "
 
 
 class LocalModelClient:
-    """Adapta las etiquetas del modelo a las etiquetas históricas de la aplicación."""
+    # Adapta las etiquetas del modelo a las etiquetas históricas de la aplicación.
     def classify(self, image, metadata, request_id):
         import logging
         from backend.preprocessing import InvalidMontageError

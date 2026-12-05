@@ -1,4 +1,4 @@
-"""Interfaz de SkyKeeper para revisar alertas astronómicas ZTF."""
+# Interfaz de SkyKeeper para revisar alertas astronómicas ZTF.
 
 from base64 import b64encode
 from html import escape
@@ -6,12 +6,15 @@ import logging
 import os
 from io import BytesIO
 from pathlib import Path
-from time import perf_counter
 
 import streamlit as st
 from PIL import Image
 
 from backend.explanations import render_grad_cam
+from backend.monitoring import PredictionLog
+from backend.operations import BatchError, run_batch
+from frontend.dashboard import percent, show_evaluation, show_usage
+from frontend.ledger_view import select_alert
 from backend.predictor import MAX_IMAGE_BYTES, get_predictor
 
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +22,7 @@ MODEL_DIR = Path(os.environ.get("SKYKEEPER_MODEL_DIR", APP_ROOT / "modelos" / "r
 EXAMPLE = APP_ROOT / "ejemplos" / "ZTF19abkexhe.png"
 MAX_FILES = 50
 MAX_TOTAL_BYTES = 8 * MAX_IMAGE_BYTES
+LOG_PATH = Path(os.environ.get("SKYKEEPER_LOG_PATH", APP_ROOT / "runtime" / "db.sqlite3"))
 CLASSES = {
     "AGN": ("AGN", "Núcleo galáctico activo"),
     "SN": ("SN", "Supernova"),
@@ -46,52 +50,28 @@ def show_montage(png, caption):
     )
 
 
-def percent(score):
-    return f"{100 * score:.2f}".replace(".", ",") + " %"
-
-
-def analyze(files):
-    predictor = get_predictor(MODEL_DIR)
-    started = perf_counter()
-    results = predictor.predict_uploads([payload for _, payload in files])
-    elapsed_ms = (perf_counter() - started) * 1000
-    return list(zip(files, results)), elapsed_ms
-
-
 def show_result(records, elapsed_ms):
     rows = []
-    for (name, _), result in records:
-        if isinstance(result, str):
-            row = {"Archivo": name, "Clase": "—", "Puntuación": None, "Estado": "Rechazado"}
-        else:
-            code, label = CLASSES[result.predicted_class]
-            row = {
-                "Archivo": name,
-                "Clase": f"{code} · {label}",
-                "Puntuación": result.scores[result.predicted_class],
-                "Estado": "Clasificado",
-            }
-        rows.append(row)
+    for index, ((name, _), result) in enumerate(records):
+        rejected = isinstance(result, str)
+        rows.append({
+            "index": index,
+            "file": name,
+            "class": "—" if rejected else CLASSES[result.predicted_class][1],
+            "score": None if rejected else result.scores[result.predicted_class],
+            "status": "Rechazado" if rejected else "Clasificado",
+        })
 
     st.header("Bitácora de alertas")
     valid, invalid, timing = st.columns(3)
-    processed = sum(row["Estado"] == "Clasificado" for row in rows)
+    processed = sum(row["status"] == "Clasificado" for row in rows)
     valid.metric("Clasificados", processed)
     invalid.metric("Rechazados", len(rows) - processed)
     timing.metric("Procesamiento del lote", f"{elapsed_ms:.0f} ms")
-    st.caption("Selecciona una fila del último lote para revisar el montaje o el motivo del rechazo.")
-    first_valid = next((i for i, row in enumerate(rows) if row["Estado"] == "Clasificado"), 0)
-    table = st.dataframe(
-        rows,
-        key=f"bitacora_{st.session_state.batch_revision}",
-        hide_index=True,
-        on_select="rerun",
-        selection_mode="single-row-required",
-        selection_default={"selection": {"rows": [first_valid]}},
-        column_config={"Puntuación": st.column_config.NumberColumn(format="percent")},
-        placeholder="—",
-    )
-    index = next(iter(table.selection.rows), first_valid)
+    st.caption("Abre el menú de una columna para filtrar u ordenar. Selecciona una fila para revisar la alerta.")
+    index = select_alert(rows, st.session_state.batch_revision)
+    if index is None:
+        return
     (name, png), prediction = records[index]
     if isinstance(prediction, str):
         with st.container(border=True):
@@ -142,11 +122,7 @@ def show_result(records, elapsed_ms):
         st.caption(f"Modelo {prediction.model_version}")
 
 
-def main():
-    st.set_page_config(page_title="SkyKeeper · Alertas ZTF", layout="wide")
-    st.title("SkyKeeper")
-    st.write("Clasifica recortes de alertas ZTF y revisa qué zonas de la imagen influyeron en el resultado.")
-
+def show_classification(log):
     with st.container(border=True):
         upload, guide = st.columns([3, 2], gap="large")
         with upload:
@@ -159,7 +135,7 @@ def main():
                 help="Hasta 50 archivos, 1 MiB por imagen y 8 MiB por lote.",
             )
             classify = st.button("Clasificar montajes", type="primary", disabled=not files)
-            st.caption("Los montajes de esta vista se mantienen en la sesión y no se guardan en disco.")
+            st.caption("Los montajes quedan en la sesión. El registro guarda únicamente los datos técnicos de la predicción.")
         with guide:
             st.subheader("Formato de entrada")
             show_montage(EXAMPLE.read_bytes(), "Ejemplo del conjunto original")
@@ -179,13 +155,36 @@ def main():
             ]
             try:
                 with st.spinner("Analizando los montajes…"):
-                    st.session_state.report = analyze(inputs)
-            except (ImportError, OSError, RuntimeError, ValueError):
+                    outcomes, elapsed_ms, recorded = run_batch(
+                        MODEL_DIR, log, "ejemplo" if example else "usuario",
+                        [payload for _, payload in inputs],
+                    )
+                st.session_state.report = (list(zip(inputs, outcomes, strict=True)), elapsed_ms)
+                if not recorded:
+                    st.warning("La clasificación está disponible, pero el registro técnico no se pudo guardar.")
+            except BatchError as error:
                 logger.exception("No fue posible clasificar el lote")
-                st.error("No se pudo ejecutar el modelo. Revisa su instalación o vuelve a intentar la carga.")
+                st.error(str(error))
 
     if "report" in st.session_state:
         show_result(*st.session_state.report)
+
+
+def main():
+    st.set_page_config(page_title="SkyKeeper · Alertas ZTF", layout="wide")
+    st.title("SkyKeeper")
+    st.write("Clasifica recortes de alertas ZTF y revisa qué zonas de la imagen influyeron en el resultado.")
+    view = st.radio(
+        "Sección", ["Clasificar", "Uso del sistema", "Desempeño"], horizontal=True,
+        label_visibility="collapsed",
+    )
+    log = PredictionLog(LOG_PATH)
+    if view == "Clasificar":
+        show_classification(log)
+    elif view == "Uso del sistema":
+        show_usage(log)
+    else:
+        show_evaluation(MODEL_DIR, log, MAX_FILES, MAX_TOTAL_BYTES)
 
 
 if __name__ == "__main__":
