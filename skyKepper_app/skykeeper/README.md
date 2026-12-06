@@ -25,8 +25,6 @@ localmente con el modelo guardado.
 ## Ejecución local
 
 Desde la carpeta que contiene `manage.py` y `requirements.txt`, usa Python 3.14.
-Si ya tienes el entorno `.venv-modelo`, actívalo y continúa con la instalación
-de dependencias.
 
 En macOS o Linux:
 
@@ -42,7 +40,7 @@ py -3.14 -m venv .venv-modelo
 .\.venv-modelo\Scripts\Activate.ps1
 ```
 
-Con el entorno activo, instala las dependencias e inicia Streamlit:
+Con el entorno activo, se deben instalar las dependencias e inicia Streamlit:
 
 ```sh
 python -m pip install -r requirements.txt
@@ -60,6 +58,43 @@ python manage.py runserver 127.0.0.1:8000
 ```
 
 Abre [SkyKeeper en Django](http://127.0.0.1:8000).
+
+## Link de la aplicacion desplegada
+
+https://skykeeper.onrender.com
+
+## Pruebas con montajes ZTF
+
+Descarga y descomprime [el ZIP de montajes ZTF](../../ztf_ultimas50_2026-12-04.zip)
+que está en la raíz del repositorio. El lote contiene 50 recortes observados
+el 30 de noviembre de 2026 y recopilados el 4 de diciembre mediante ALeRCE y Fink.
+`manifiesto.csv` conserva la procedencia y los identificadores de cada alerta.
+
+### Clasificar los 50 montajes
+
+1. Abre **Clasificar** en SkyKeeper.
+2. En **Montajes ZTF en PNG**, selecciona los 50 archivos PNG de la carpeta
+   `montajes/` extraída del ZIP.
+3. Pulsa **Clasificar montajes**. Selecciona una fila de la bitácora para ver
+   la predicción y Grad-CAM. Este flujo solo necesita los PNG.
+
+### Probar la vista Desempeño
+
+1. Abre **Desempeño**.
+2. En **Montajes ZTF para evaluar**, selecciona los 34 PNG de la carpeta
+   `montajes_mpc/`. Esa carpeta reúne las imágenes del lote con una asociación
+   catalogada al Minor Planet Center (MPC).
+3. En **CSV de etiquetas**, carga `referencias_mpc_provisionales.csv` del mismo
+   ZIP. El CSV contiene una fila `archivo,clase_real` por PNG. Conserva los
+   nombres originales para que la app pueda emparejarlos.
+4. Pulsa **Evaluar lote**. Revisa el resultado por imagen y la matriz de confusión.
+
+Las 34 referencias se codifican como `asteroid` a partir de asociaciones
+provisionales de catálogo. La exactitud de este lote mide la coincidencia
+con esas asociaciones, y el macro-F1 queda sin calcular porque solo hay una
+clase de referencia. Para evaluar las cinco clases, carga un lote etiquetado
+que cubra las cinco categorías. La app valida que la lista de nombres del
+CSV coincida con la de los PNG seleccionados.
 
 ## Estado actual
 
